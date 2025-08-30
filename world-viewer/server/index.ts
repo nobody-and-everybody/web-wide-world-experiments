@@ -1,10 +1,10 @@
 import express from 'express';
 import path from 'path';
 import send from 'send';
-import * as url from 'url';
-import * as http from 'http';
-import * as https from 'https';
-import * as fs from 'fs';
+import url from 'url';
+import http from 'http';
+import https from 'https';
+import fs from 'fs';
 
 const filename = url.fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
@@ -33,7 +33,9 @@ app.use((req: express.Request, res: express.Response, next: express.NextFunction
 
 // 阻止访问 server 目录
 app.use((req: express.Request, res: express.Response, next: express.NextFunction) => {
+    console.log(`[防止访问server目录] 请求路径: ${req.url}, 方法: ${req.method}`);
     if (req.url.startsWith('/server/')) {
+        console.log(`[防止访问server目录] 拦截到对server目录的访问`);
         return res.status(403).send('Forbidden');
     }
     next();
@@ -41,9 +43,12 @@ app.use((req: express.Request, res: express.Response, next: express.NextFunction
 
 // 使用 send 库处理文件请求
 app.use((req: express.Request, res: express.Response, next: express.NextFunction) => {
+    console.log(`[send库处理] 请求路径: ${req.url}, 方法: ${req.method}`);
     if (req.method !== 'GET' && req.method !== 'HEAD') {
         return next();
     }
+    
+    console.log(`[send库处理] 尝试发送文件: ${path.join(dirname, '..', req.url)}`);
     
     send(req, req.url, {
         root: path.join(dirname, '..'),
@@ -54,7 +59,10 @@ app.use((req: express.Request, res: express.Response, next: express.NextFunction
         dotfiles: 'deny'
     })
     .on('error', (err: Error & { status?: number }) => {
-        if (err.status === 404) return next();
+        console.log(`[send库处理] 错误: status=${err.status}, message=${err.message}`);
+        if (err.status === 404 || err.status === 403) {
+            return next();
+        }
         next(err);
     })
     .pipe(res);
